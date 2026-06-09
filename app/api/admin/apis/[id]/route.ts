@@ -12,7 +12,7 @@ const updateSchema = z.object({
   method:        z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).optional(),
   version:       z.string().optional(),
   pricingLabel:  z.string().min(1).max(50).optional(),
-  quotaPackSize: z.number().int().min(100).optional(),
+  quotaPackSize: z.number().int().min(1).optional(),
   mockResponse:  z.unknown().optional(),
   status:        z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).optional(),
 });

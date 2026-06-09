@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { Zap, Search, User, LogOut, LayoutDashboard, ChevronDown, Menu } from 'lucide-react';
-import { useState } from 'react';
+import { Zap, Search, User, LogOut, LayoutDashboard, ChevronDown, Menu, X } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
 
 const NAV_LINKS = [
   { href: '/marketplace', label: 'Marketplace' },
@@ -18,15 +18,48 @@ interface HeaderProps {
 }
 
 export function Header({ onMenuClick }: HeaderProps) {
-  const pathname = usePathname();
+  const pathname    = usePathname();
+  const router      = useRouter();
   const { user, logout } = useAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [searchValue, setSearchValue] = useState('');
+  const [searchValue, setSearchValue]   = useState('');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMarketplace = pathname === '/marketplace';
+
+  // On mount + when path changes, sync the header search with the URL param
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setSearchValue(params.get('search') ?? '');
+  }, [pathname]);
 
   const handleLogout = async () => {
     setUserMenuOpen(false);
     await logout();
     toast.success('Logged out');
+  };
+
+  const handleSearchChange = (val: string) => {
+    setSearchValue(val);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      const encoded = encodeURIComponent(val);
+      if (isMarketplace) {
+        // Update URL in-place so the ApiGrid picks up the change
+        router.replace(val ? `/marketplace?search=${encoded}` : '/marketplace', { scroll: false } as never);
+      }
+    }, 300);
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && searchValue.trim()) {
+      e.preventDefault();
+      router.push(`/marketplace?search=${encodeURIComponent(searchValue.trim())}`);
+    }
+  };
+
+  const clearSearch = () => {
+    setSearchValue('');
+    if (isMarketplace) router.replace('/marketplace', { scroll: false } as never);
   };
 
   return (
@@ -57,11 +90,21 @@ export function Header({ onMenuClick }: HeaderProps) {
           <input
             type="search"
             value={searchValue}
-            onChange={(e) => setSearchValue(e.target.value)}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
             placeholder="Search APIs..."
             aria-label="Search APIs"
-            className="w-full bg-[#1A1A1A] border border-white/10 rounded-full pl-9 pr-4 py-1.5 text-sm text-white placeholder:text-[#666] focus:outline-none focus:border-[#6C5CE7]/50 focus:ring-1 focus:ring-[#6C5CE7]/20 transition-all"
+            className="w-full bg-[#1A1A1A] border border-white/10 rounded-full pl-9 pr-8 py-1.5 text-sm text-white placeholder:text-[#666] focus:outline-none focus:border-[#6C5CE7]/50 focus:ring-1 focus:ring-[#6C5CE7]/20 transition-all"
           />
+          {searchValue && (
+            <button
+              onClick={clearSearch}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#555] hover:text-[#B0B0B0] transition-colors"
+              aria-label="Clear search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

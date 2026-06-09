@@ -24,9 +24,11 @@ type PaymentMethod = 'CREDIT_CARD' | 'PAYPAL' | 'CRYPTO';
 
 interface CheckoutClientProps {
   api: ApiInfo;
+  isTopup?: boolean;
+  currentRemaining?: number | null;
 }
 
-export function CheckoutClient({ api }: CheckoutClientProps) {
+export function CheckoutClient({ api, isTopup = false, currentRemaining = null }: CheckoutClientProps) {
   const router = useRouter();
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
@@ -52,7 +54,7 @@ export function CheckoutClient({ api }: CheckoutClientProps) {
     setProcessing(true);
 
     try {
-      // Step 1 — create PENDING subscription
+      // Step 1 — create subscription (or top up quota for existing subscription)
       const subRes = await fetch('/api/subscriptions/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -60,13 +62,7 @@ export function CheckoutClient({ api }: CheckoutClientProps) {
       });
       const subJson = await subRes.json();
 
-      if (!subRes.ok && subJson.data?.existingSubscriptionId) {
-        // Already subscribed — redirect to top-up
-        toast.info('You already have an active subscription!');
-        router.push(`/dashboard`);
-        return;
-      }
-      if (!subRes.ok) throw new Error(subJson.error ?? 'Failed to create subscription');
+      if (!subRes.ok) throw new Error(subJson.error ?? 'Failed to process subscription');
 
       const subscriptionId: string = subJson.data.subscriptionId;
 
@@ -90,9 +86,9 @@ export function CheckoutClient({ api }: CheckoutClientProps) {
       const payJson = await payRes.json();
       if (!payRes.ok) throw new Error(payJson.error ?? 'Payment failed');
 
-      toast.success('Payment successful! Subscription activated 🎉');
+      toast.success(isTopup ? `Quota topped up — ${api.quotaPackSize.toLocaleString()} calls added! 🎉` : 'Payment successful! Subscription activated 🎉');
       router.push(
-        `/payment/success?order=${encodeURIComponent(payJson.data.orderNumber)}&api=${encodeURIComponent(api.name)}&quota=${api.quotaPackSize}`
+        `/payment/success?order=${encodeURIComponent(payJson.data.orderNumber)}&api=${encodeURIComponent(api.name)}&quota=${api.quotaPackSize}&topup=${isTopup ? '1' : '0'}`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
@@ -110,9 +106,21 @@ export function CheckoutClient({ api }: CheckoutClientProps) {
         <ArrowLeft className="w-4 h-4" /> Back to Marketplace
       </Link>
 
-      <h1 className="text-2xl font-bold text-white mb-1">Complete your purchase</h1>
+      <h1 className="text-2xl font-bold text-white mb-1">
+        {isTopup ? 'Top up your quota' : 'Complete your purchase'}
+      </h1>
       <p className="text-sm text-[#666] mb-7">
-        Subscribe to <span className="text-[#A78BFA]">{api.name}</span> and get instant API access.
+        {isTopup ? (
+          <>
+            Add <span className="text-[#A78BFA]">{api.quotaPackSize.toLocaleString()} more calls</span> to your{' '}
+            <span className="text-[#A78BFA]">{api.name}</span> subscription.
+            {currentRemaining !== null && (
+              <> You currently have <span className="text-[#FDCB6E]">{currentRemaining.toLocaleString()} calls</span> remaining.</>
+            )}
+          </>
+        ) : (
+          <>Subscribe to <span className="text-[#A78BFA]">{api.name}</span> and get instant API access.</>
+        )}
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
@@ -260,7 +268,7 @@ export function CheckoutClient({ api }: CheckoutClientProps) {
                 ) : (
                   <>
                     <Lock className="w-4 h-4" />
-                    Pay {api.pricingLabel} — Activate Now
+                    {isTopup ? `Pay ${api.pricingLabel} — Add ${api.quotaPackSize.toLocaleString()} Calls` : `Pay ${api.pricingLabel} — Activate Now`}
                   </>
                 )}
               </button>
@@ -288,7 +296,7 @@ export function CheckoutClient({ api }: CheckoutClientProps) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-white truncate">{api.name}</p>
-                  <p className="text-xs text-[#666]">{api.category ?? 'API'} · Quota Pack</p>
+                  <p className="text-xs text-[#666]">{api.category ?? 'API'} · {isTopup ? 'Quota Top-up' : 'Quota Pack'}</p>
                 </div>
               </div>
 

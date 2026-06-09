@@ -24,18 +24,6 @@ export async function POST(request: NextRequest) {
 
     const result = await SubscriptionService.subscribe(auth.user.userId, parsed.data);
 
-    // If user already has an active subscription, guide them to use top-up
-    if (!result.isNew) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Already subscribed to this API. Use the top-up endpoint to add more quota.',
-          data: { existingSubscriptionId: result.subscription.id },
-        },
-        { status: 400 }
-      );
-    }
-
     // Fetch API details for response
     const api = await prisma.api.findUnique({
       where: { id: parsed.data.apiId },
@@ -44,6 +32,8 @@ export async function POST(request: NextRequest) {
 
     const amount = api ? parseFloat((api.pricingLabel.match(/\$?([\d.]+)/) ?? ['0', '0'])[1]) : 0;
 
+    // Whether new subscription or top-up, return success so checkout can
+    // proceed to payment confirmation.
     return NextResponse.json(
       {
         success: true,
@@ -54,9 +44,10 @@ export async function POST(request: NextRequest) {
           quotaPackSize: result.subscription.totalQuota,
           amount,
           currency: 'USD',
+          isTopup: !result.isNew,
         },
       },
-      { status: 201 }
+      { status: result.isNew ? 201 : 200 }
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Subscribe failed';

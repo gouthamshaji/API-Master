@@ -24,7 +24,7 @@ const NAV_ITEMS = [
   { href: '/admin/users',       label: 'All Users',    icon: UserCheck },
   { href: '/admin/subscribers', label: 'Subscribers',  icon: Users },
   { href: '/admin/logs',        label: 'System Logs',  icon: FileText },
-  { href: '/admin/apis',        label: 'Analytics',    icon: BarChart3 },
+  { href: '/admin/analytics',   label: 'Analytics',    icon: BarChart3 },
   { href: '/admin/settings',    label: 'Settings',     icon: Settings },
 ];
 

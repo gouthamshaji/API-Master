@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
+import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Search, SlidersHorizontal, X, ChevronDown,
   Database, Bot, Coins, MessageSquare, MapPin,
@@ -139,14 +140,24 @@ function ApiCardGrid({ api }: { api: ApiItem }) {
 }
 
 export function ApiGrid({ initialApis, categories, initialTotal }: ApiGridProps) {
-  const [apis, setApis] = useState<ApiItem[]>(initialApis);
-  const [total, setTotal] = useState(initialTotal);
+  const searchParams  = useSearchParams();
+  const router        = useRouter();
+  const urlSearch     = searchParams.get('search') ?? '';
+
+  const [apis, setApis]     = useState<ApiItem[]>(initialApis);
+  const [total, setTotal]   = useState(initialTotal);
   const [loading, setLoading] = useState(false);
-  const [search, setSearch] = useState('');
+  // Initialise from URL so header search + direct links work
+  const [search, setSearch]   = useState(urlSearch);
   const [category, setCategory] = useState('');
-  const [sort, setSort] = useState('newest');
+  const [sort, setSort]         = useState('newest');
   const [sortOpen, setSortOpen] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Keep in sync when the URL search param changes (e.g. header search)
+  useEffect(() => {
+    setSearch(urlSearch);
+  }, [urlSearch]);
 
   const fetchApis = useCallback(async (q: string, cat: string, s: string) => {
     setLoading(true);
@@ -176,6 +187,15 @@ export function ApiGrid({ initialApis, categories, initialTotal }: ApiGridProps)
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [search, category, sort, fetchApis]);
 
+  // When the internal search box changes, also update the URL so the header stays in sync
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      router.replace(val ? `/marketplace?search=${encodeURIComponent(val)}` : '/marketplace', { scroll: false } as never);
+    }, 300);
+  };
+
   const sortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Sort';
   const activeFiltersCount = (category ? 1 : 0) + (search ? 1 : 0);
 
@@ -202,13 +222,13 @@ export function ApiGrid({ initialApis, categories, initialTotal }: ApiGridProps)
               <input
                 type="search"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="Search APIs…"
                 aria-label="Search APIs"
                 className="w-48 sm:w-56 bg-[#121212] border border-white/10 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder:text-[#666] focus:outline-none focus:border-[#6C5CE7]/50 transition-all"
               />
               {search && (
-                <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666] hover:text-white">
+                <button onClick={() => handleSearchChange('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#666] hover:text-white">
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -250,7 +270,7 @@ export function ApiGrid({ initialApis, categories, initialTotal }: ApiGridProps)
             {/* Clear filters */}
             {activeFiltersCount > 0 && (
               <button
-                onClick={() => { setSearch(''); setCategory(''); }}
+                onClick={() => { handleSearchChange(''); setCategory(''); }}
                 className="text-xs text-[#666] hover:text-[#B0B0B0] flex items-center gap-1 transition-colors"
               >
                 <X className="w-3 h-3" /> Clear filters
@@ -315,7 +335,7 @@ export function ApiGrid({ initialApis, categories, initialTotal }: ApiGridProps)
             {search ? `No results for "${search}"` : 'No APIs match your filters'}
           </p>
           <button
-            onClick={() => { setSearch(''); setCategory(''); }}
+            onClick={() => { handleSearchChange(''); setCategory(''); }}
             className="text-sm text-[#6C5CE7] hover:text-[#A78BFA] transition-colors"
           >
             Clear filters

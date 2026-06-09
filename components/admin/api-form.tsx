@@ -43,6 +43,71 @@ const DEFAULT_MOCK = JSON.stringify({
   },
 }, null, 2);
 
+// ── Module-level sub-components ───────────────────────────────────────────────
+// IMPORTANT: These MUST stay outside ApiForm. Defining components inside a
+// parent component creates a new function reference on every render, which
+// causes React to unmount+remount the element (destroying focus on each keystroke).
+
+function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="block text-sm font-medium text-[#B0B0B0] mb-1.5">
+        {label} {required && <span className="text-red-400">*</span>}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function FormInput({ icon: Icon, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { icon?: React.ElementType }) {
+  return (
+    <div className="relative">
+      {Icon && <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#555]" />}
+      <input
+        {...props}
+        className={cn(
+          'w-full bg-[#1A1A1A] border border-white/10 rounded-lg py-2.5 text-sm text-white placeholder:text-[#555] focus:outline-none focus:border-[#6C5CE7]/60 transition-all',
+          Icon ? 'pl-9 pr-4' : 'px-4'
+        )}
+      />
+    </div>
+  );
+}
+
+// Separate component with its own local string state so the parent form
+// does NOT re-render on every keystroke — prevents focus-loss on each digit.
+function QuotaInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [raw, setRaw] = useState(value > 0 ? String(value) : '');
+
+  // Sync if parent resets the form
+  useEffect(() => { setRaw(value > 0 ? String(value) : ''); }, [value]);
+
+  return (
+    <div className="relative">
+      <Zap className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#555]" />
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        placeholder="e.g. 100"
+        value={raw}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/[^0-9]/g, '');
+          setRaw(digits);
+        }}
+        onBlur={() => {
+          const v = parseInt(raw, 10);
+          const clamped = isNaN(v) || v < 1 ? 1 : v;
+          setRaw(String(clamped));
+          onChange(clamped);
+        }}
+        required
+        className="w-full bg-[#1A1A1A] border border-white/10 rounded-lg py-2.5 pl-9 pr-4 text-sm text-white placeholder:text-[#555] focus:outline-none focus:border-[#6C5CE7]/60 transition-all"
+      />
+    </div>
+  );
+}
+
 export function ApiForm({ initial, mode }: ApiFormProps) {
   const router = useRouter();
   const [saving,      setSaving]      = useState(false);
@@ -116,27 +181,8 @@ export function ApiForm({ initial, mode }: ApiFormProps) {
     }
   };
 
-  const Field = ({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) => (
-    <div>
-      <label className="block text-sm font-medium text-[#B0B0B0] mb-1.5">
-        {label} {required && <span className="text-red-400">*</span>}
-      </label>
-      {children}
-    </div>
-  );
-
-  const Input = ({ icon: Icon, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { icon?: React.ElementType }) => (
-    <div className="relative">
-      {Icon && <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#555]" />}
-      <input
-        {...props}
-        className={cn(
-          'w-full bg-[#1A1A1A] border border-white/10 rounded-lg py-2.5 text-sm text-white placeholder:text-[#555] focus:outline-none focus:border-[#6C5CE7]/60 transition-all',
-          Icon ? 'pl-9 pr-4' : 'px-4'
-        )}
-      />
-    </div>
-  );
+  // Field and Input are defined at module scope (below) to keep stable
+  // component references across renders and prevent focus loss.
 
   return (
     <form onSubmit={handleSubmit} className="max-w-3xl space-y-6">
@@ -155,7 +201,7 @@ export function ApiForm({ initial, mode }: ApiFormProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="API Name" required>
-            <Input
+            <FormInput
               value={form.name}
               onChange={(e) => set('name', e.target.value)}
               placeholder="e.g. Weather Data API"
@@ -204,7 +250,7 @@ export function ApiForm({ initial, mode }: ApiFormProps) {
           </Field>
 
           <Field label="Version">
-            <Input value={form.version} onChange={(e) => set('version', e.target.value)} placeholder="1.0.0" />
+            <FormInput value={form.version} onChange={(e) => set('version', e.target.value)} placeholder="1.0.0" />
           </Field>
         </div>
       </div>
@@ -240,7 +286,7 @@ export function ApiForm({ initial, mode }: ApiFormProps) {
         </Field>
 
         <Field label="Base Endpoint URL" required>
-          <Input icon={Globe} value={form.endpoint} onChange={(e) => set('endpoint', e.target.value)} placeholder="https://api.example.com/v1/data" required type="url" />
+          <FormInput icon={Globe} value={form.endpoint} onChange={(e) => set('endpoint', e.target.value)} placeholder="https://api.example.com/v1/data" required type="url" />
         </Field>
       </div>
 
@@ -253,19 +299,11 @@ export function ApiForm({ initial, mode }: ApiFormProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Price label" required>
-            <Input icon={DollarSign} value={form.pricingLabel} onChange={(e) => set('pricingLabel', e.target.value)} placeholder="$9.99" required />
+            <FormInput icon={DollarSign} value={form.pricingLabel} onChange={(e) => set('pricingLabel', e.target.value)} placeholder="$9.99" required />
           </Field>
 
           <Field label="Quota pack size (calls)" required>
-            <Input
-              icon={Zap}
-              type="number"
-              min={100}
-              max={10_000_000}
-              value={form.quotaPackSize}
-              onChange={(e) => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) set('quotaPackSize', Math.max(100, v)); }}
-              required
-            />
+            <QuotaInput value={form.quotaPackSize} onChange={(v) => set('quotaPackSize', v)} />
           </Field>
         </div>
       </div>

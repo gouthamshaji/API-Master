@@ -1,6 +1,8 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { Header } from '@/components/layouts/header';
 import { ApiGrid } from '@/components/marketplace/api-grid';
+import { SkeletonCard } from '@/components/ui/skeleton';
 import { ArrowRight, Zap, BarChart3, Globe, Shield } from 'lucide-react';
 import prisma from '@/lib/prisma';
 
@@ -125,11 +127,19 @@ export default async function MarketplacePage() {
       </section>
 
       {/* ── Interactive API Grid ── */}
-      <ApiGrid
-        initialApis={initialApis}
-        categories={categories}
-        initialTotal={total}
-      />
+      <Suspense fallback={
+        <section className="px-6 pb-16 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
+            {[...Array(6)].map((_, i) => <SkeletonCard key={i} />)}
+          </div>
+        </section>
+      }>
+        <ApiGrid
+          initialApis={initialApis}
+          categories={categories}
+          initialTotal={total}
+        />
+      </Suspense>
     </div>
   );
 }

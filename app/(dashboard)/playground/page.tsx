@@ -246,6 +246,20 @@ export default function PlaygroundPage() {
 
       if (json.success && json.meta?.remainingQuota !== undefined) {
         setRemaining(json.meta.remainingQuota);
+        // Also refresh subscription list so the displayed total stays in sync
+        // (fire-and-forget — don't await so the response panel shows immediately)
+        fetch('/api/subscriptions').then((r) => r.json()).then((j) => {
+          if (j.success) {
+            const updated: Subscription[] = j.data.filter((s: Subscription) => s.status === 'ACTIVE');
+            setSubscriptions(updated);
+            // Re-sync remaining from server in case of concurrent calls
+            const activeSub = updated.find((s) => s.id === selectedSub);
+            if (activeSub) {
+              setRemaining(activeSub.remainingQuota);
+              setTotal(activeSub.totalQuota);
+            }
+          }
+        }).catch(() => { /* non-fatal */ });
       }
 
       if (json.success) {

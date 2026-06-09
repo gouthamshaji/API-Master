@@ -32,16 +32,26 @@ export function QuotaProgress({
   size = 'md',
   className,
 }: QuotaProgressProps) {
-  const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
-  const remaining = total - used;
-  const barColor = getQuotaColor(pct);
-  const glowClass = getGlowColor(pct);
+  const pct        = total > 0 ? Math.min(100, (used / total) * 100) : 0;
+  const pctRounded = Math.round(pct);
+  const remaining  = total - used;
+  const barColor   = getQuotaColor(pctRounded);
+  const glowClass  = getGlowColor(pctRounded);
+
+  // Display label: show one decimal place when < 1% but > 0, otherwise integer
+  const pctLabel = pct === 0 ? '0%'
+    : pct < 1   ? `${pct.toFixed(1)}%`
+    : `${pctRounded}%`;
+
+  // Bar width: use at least 2px equivalent (0.5%) when there's any usage so
+  // the bar is always visible — prevents the "nothing happened" confusion.
+  const barWidth = used > 0 ? `max(4px, ${pct}%)` : '0%';
 
   return (
     <div className={cn('w-full', className)}>
       {(showLabel || showCount) && (
         <div className="flex items-center justify-between mb-1.5 text-xs text-[#666]">
-          {showLabel && <span>{pct}% used</span>}
+          {showLabel && <span>{pctLabel} used</span>}
           {showCount && (
             <span className="font-mono">
               {remaining.toLocaleString()} / {total.toLocaleString()} left
@@ -55,7 +65,7 @@ export function QuotaProgress({
           SIZE_MAP[size]
         )}
         role="progressbar"
-        aria-valuenow={pct}
+        aria-valuenow={pctRounded}
         aria-valuemin={0}
         aria-valuemax={100}
       >
@@ -64,9 +74,9 @@ export function QuotaProgress({
             'h-full rounded-full transition-all duration-500',
             barColor,
             glowClass,
-            pct >= 95 && 'animate-glow-pulse'
+            pctRounded >= 95 && 'animate-glow-pulse'
           )}
-          style={{ width: `${pct}%` }}
+          style={{ width: barWidth }}
         />
       </div>
     </div>

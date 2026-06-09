@@ -115,8 +115,12 @@ function MetricCard({
 }
 
 function SubscriptionRow({ sub }: { sub: Sub }) {
-  const used = sub.totalQuota - sub.remainingQuota;
-  const pct  = sub.totalQuota > 0 ? Math.round((used / sub.totalQuota) * 100) : 0;
+  const used    = sub.totalQuota - sub.remainingQuota;
+  const pctExact = sub.totalQuota > 0 ? (used / sub.totalQuota) * 100 : 0;
+  const pct     = Math.round(pctExact);
+  const pctLabel = pctExact === 0 ? '0%'
+    : pctExact < 1 ? `${pctExact.toFixed(1)}%`
+    : `${pct}%`;
 
   return (
     <div className="flex items-center gap-4 px-5 py-4 hover:bg-[#1A1A1A] transition-colors group">
@@ -145,7 +149,7 @@ function SubscriptionRow({ sub }: { sub: Sub }) {
             {sub.remainingQuota.toLocaleString()} / {sub.totalQuota.toLocaleString()}
           </span>
           <span className={cn('text-xs font-semibold', pct >= 90 ? 'text-[#D63031]' : pct >= 70 ? 'text-[#FDCB6E]' : 'text-[#00B894]')}>
-            {pct}% used
+            {pctLabel} used {used > 0 && pctExact < 1 && <span className="text-[#555] font-normal">({used} calls)</span>}
           </span>
         </div>
       </div>

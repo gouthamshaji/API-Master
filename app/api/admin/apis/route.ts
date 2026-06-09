@@ -12,7 +12,7 @@ const createSchema = z.object({
   method:        z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).optional().default('GET'),
   version:       z.string().optional().default('1.0.0'),
   pricingLabel:  z.string().min(1).max(50),
-  quotaPackSize: z.number().int().min(100).max(10_000_000),
+  quotaPackSize: z.number().int().min(1).max(10_000_000),
   mockResponse:  z.unknown(),
   status:        z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).optional().default('DRAFT'),
 });
