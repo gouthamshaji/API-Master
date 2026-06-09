@@ -6,10 +6,38 @@ A mini RapidAPI-style platform. Admins list dummy APIs for sale, users purchase 
 
 ## Setup
 
+### 1. Start the database
+
+The easiest way is Docker (no Postgres install needed):
+
+```bash
+docker compose up -d
+```
+
+Or use any local/cloud PostgreSQL instance and update `DATABASE_URL` accordingly.
+
+### 2. Install dependencies & configure environment
+
 ```bash
 npm install
-cp .env.example .env     # fill in DATABASE_URL and JWT_SECRET
-npm run db:push          # apply schema
+```
+
+**Mac/Linux:**
+```bash
+cp .env.example .env
+```
+
+**Windows:**
+```powershell
+copy .env.example .env
+```
+
+Then open `.env` and fill in your values (see below).
+
+### 3. Apply schema, seed & run
+
+```bash
+npm run db:push          # apply schema to database
 npm run db:seed          # create admin, users, APIs, subscriptions
 npm run dev              # http://localhost:3000
 ```
@@ -23,7 +51,7 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 NODE_ENV="development"
 ```
 
-Generate a secure secret:
+Generate a secure JWT secret:
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
